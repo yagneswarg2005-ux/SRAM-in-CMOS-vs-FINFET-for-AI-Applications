@@ -81,7 +81,7 @@ ngspice -b -o build/sram_demo.log spice/generic_6t_demo.cir
 python scripts/check_spice.py build/sram_demo.log
 ```
 
-The simulation is designed to exercise write-1, read-1, write-0 and read-0, including checks on complementary storage nodes, differential readout and state retention after reads. It exports a time-series file (`build/generic_6t_trace.dat`) for waveform inspection. These checks concern **only the generic demonstration**, not 90 nm or 18 nm foundry technology.
+**Verified on 20 December 2026:** [GitHub Actions](https://github.com/yagneswarg2005-ux/SRAM-in-CMOS-vs-FINFET-for-AI-Applications/actions/runs/50624725438) passed all 13 Python regression tests and eight generic SPICE checks. The simulation exercises write-1, read-1, write-0 and read-0, including checks on complementary storage nodes, differential readout and state retention after reads. Download the `sram-analysis` artifact from that run to inspect the log, waveform, audit and generated chart. It exports a time-series file (`build/generic_6t_trace.dat`) for waveform inspection. These checks concern **only the generic demonstration**, not 90 nm or 18 nm foundry technology.
 
 ### Measure new waveform exports
 
