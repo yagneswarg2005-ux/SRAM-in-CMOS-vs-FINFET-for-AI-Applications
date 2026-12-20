@@ -1,247 +1,71 @@
 #!/usr/bin/env python3
-"""
-Generate comparison plots from SRAM performance metrics.
-
-This script creates visualization plots comparing CMOS and FinFET performance
-metrics including speed, power consumption, and efficiency.
-
-Usage:
-    python plot_results.py --cmos_metrics results/CMOS/metrics.json \
-                           --finfet_metrics results/FinFET/metrics.json \
-                           --output_dir ./plots/
-"""
-
-import json
+"""Create a reproducible, dependency-free SVG comparison from the reported CSV."""
 import argparse
 from pathlib import Path
-from typing import Dict, List, Tuple
+from xml.sax.saxutils import escape
 
-try:
-    import matplotlib.pyplot as plt
-    import numpy as np
-except ImportError:
-    print("Error: matplotlib and numpy are required. Install with:")
-    print("  pip install matplotlib numpy")
-    exit(1)
+from analyze_results import DEFAULT_CSV, ROOT, load_reported
 
-
-class PerformancePlotter:
-    """Generate performance comparison plots."""
-
-    def __init__(self, cmos_metrics: Dict, finfet_metrics: Dict, output_dir: str):
-        """Initialize the plotter.
-        
-        Args:
-            cmos_metrics: CMOS performance metrics dictionary
-            finfet_metrics: FinFET performance metrics dictionary
-            output_dir: Directory to save output plots
-        """
-        self.cmos = cmos_metrics
-        self.finfet = finfet_metrics
-        self.output_dir = Path(output_dir)
-        self.output_dir.mkdir(parents=True, exist_ok=True)
-
-    def plot_speed_comparison(self) -> None:
-        """Plot speed metrics comparison."""
-        fig, ax = plt.subplots(figsize=(10, 6))
-
-        metrics = ['Read Time', 'Write Time', 'SA Delay']
-        cmos_values = [2.4, 3.1, 0.8]  # Example values in µs
-        finfet_values = [1.4, 1.2, 0.3]
-
-        x = np.arange(len(metrics))
-        width = 0.35
-
-        bars1 = ax.bar(x - width/2, cmos_values, width, label='CMOS 90nm', color='#FF6B6B')
-        bars2 = ax.bar(x + width/2, finfet_values, width, label='FinFET 18nm', color='#4ECDC4')
-
-        ax.set_ylabel('Time (µs)', fontsize=12, fontweight='bold')
-        ax.set_title('SRAM Speed Comparison: CMOS vs FinFET', fontsize=14, fontweight='bold')
-        ax.set_xticks(x)
-        ax.set_xticklabels(metrics)
-        ax.legend(fontsize=11)
-        ax.grid(axis='y', alpha=0.3)
-
-        # Add value labels on bars
-        for bars in [bars1, bars2]:
-            for bar in bars:
-                height = bar.get_height()
-                ax.text(bar.get_x() + bar.get_width()/2., height,
-                       f'{height:.2f}',
-                       ha='center', va='bottom', fontsize=10)
-
-        plt.tight_layout()
-        output_path = self.output_dir / 'speed_comparison.png'
-        plt.savefig(output_path, dpi=300, bbox_inches='tight')
-        print(f"Saved: {output_path}")
-        plt.close()
-
-    def plot_power_comparison(self) -> None:
-        """Plot power consumption comparison."""
-        fig, ax = plt.subplots(figsize=(10, 6))
-
-        power_types = ['Leakage', 'Dynamic', 'Total Average']
-        cmos_power = [12.3, 6.2, 18.5]  # Example values in µW
-        finfet_power = [0.18, 0.28, 0.46]
-
-        x = np.arange(len(power_types))
-        width = 0.35
-
-        bars1 = ax.bar(x - width/2, cmos_power, width, label='CMOS 90nm', color='#FF6B6B')
-        bars2 = ax.bar(x + width/2, finfet_power, width, label='FinFET 18nm', color='#4ECDC4')
-
-        ax.set_ylabel('Power (µW)', fontsize=12, fontweight='bold')
-        ax.set_title('SRAM Power Consumption: CMOS vs FinFET', fontsize=14, fontweight='bold')
-        ax.set_xticks(x)
-        ax.set_xticklabels(power_types)
-        ax.legend(fontsize=11)
-        ax.grid(axis='y', alpha=0.3)
-
-        # Add value labels on bars
-        for bars in [bars1, bars2]:
-            for bar in bars:
-                height = bar.get_height()
-                ax.text(bar.get_x() + bar.get_width()/2., height,
-                       f'{height:.2f}',
-                       ha='center', va='bottom', fontsize=9)
-
-        plt.tight_layout()
-        output_path = self.output_dir / 'power_comparison.png'
-        plt.savefig(output_path, dpi=300, bbox_inches='tight')
-        print(f"Saved: {output_path}")
-        plt.close()
-
-    def plot_improvement_percentage(self) -> None:
-        """Plot percentage improvements."""
-        fig, ax = plt.subplots(figsize=(10, 6))
-
-        improvements = [
-            ('Read Time', 41.7),
-            ('Write Time', 61.3),
-            ('SA Delay', 62.5),
-            ('Leakage Power', 98.5),
-            ('Dynamic Power', 95.5),
-            ('Total Power', 97.5),
-            ('Energy/Bit', 97.5),
-        ]
-
-        categories, percentages = zip(*improvements)
-        colors = ['#4ECDC4' if p > 50 else '#95E1D3' for p in percentages]
-
-        bars = ax.barh(categories, percentages, color=colors)
-        ax.set_xlabel('Improvement (%)', fontsize=12, fontweight='bold')
-        ax.set_title('FinFET Improvements over CMOS', fontsize=14, fontweight='bold')
-        ax.set_xlim(0, 105)
-        ax.grid(axis='x', alpha=0.3)
-
-        # Add value labels
-        for i, (bar, percentage) in enumerate(zip(bars, percentages)):
-            ax.text(percentage + 1, i, f'{percentage:.1f}%', 
-                   va='center', fontsize=10, fontweight='bold')
-
-        plt.tight_layout()
-        output_path = self.output_dir / 'improvement_percentage.png'
-        plt.savefig(output_path, dpi=300, bbox_inches='tight')
-        print(f"Saved: {output_path}")
-        plt.close()
-
-    def plot_energy_efficiency(self) -> None:
-        """Plot energy efficiency metrics."""
-        fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(14, 5))
-
-        # Energy per bit
-        technologies = ['CMOS 90nm', 'FinFET 18nm']
-        energy_per_bit = [44.4, 1.1]
-        colors_energy = ['#FF6B6B', '#4ECDC4']
-
-        bars1 = ax1.bar(technologies, energy_per_bit, color=colors_energy, width=0.6)
-        ax1.set_ylabel('Energy (pJ)', fontsize=12, fontweight='bold')
-        ax1.set_title('Energy Per Bit Access', fontsize=13, fontweight='bold')
-        ax1.grid(axis='y', alpha=0.3)
-
-        for bar, value in zip(bars1, energy_per_bit):
-            ax1.text(bar.get_x() + bar.get_width()/2., value,
-                    f'{value:.1f} pJ',
-                    ha='center', va='bottom', fontsize=11, fontweight='bold')
-
-        # Density comparison
-        memory_capacity = [0.68, 21.6]  # MB at 100mW budget
-        bars2 = ax2.bar(technologies, memory_capacity, color=colors_energy, width=0.6)
-        ax2.set_ylabel('SRAM Capacity (MB)', fontsize=12, fontweight='bold')
-        ax2.set_title('On-Chip SRAM at 100mW Budget', fontsize=13, fontweight='bold')
-        ax2.grid(axis='y', alpha=0.3)
-
-        for bar, value in zip(bars2, memory_capacity):
-            ax2.text(bar.get_x() + bar.get_width()/2., value,
-                    f'{value:.1f} MB',
-                    ha='center', va='bottom', fontsize=11, fontweight='bold')
-
-        plt.tight_layout()
-        output_path = self.output_dir / 'energy_efficiency.png'
-        plt.savefig(output_path, dpi=300, bbox_inches='tight')
-        print(f"Saved: {output_path}")
-        plt.close()
-
-    def generate_all_plots(self) -> None:
-        """Generate all comparison plots."""
-        print(f"\nGenerating plots in {self.output_dir}...\n")
-        self.plot_speed_comparison()
-        self.plot_power_comparison()
-        self.plot_improvement_percentage()
-        self.plot_energy_efficiency()
-        print("\nAll plots generated successfully!")
+DEFAULT_OUTPUT = ROOT / "results/figures/reported_comparison.svg"
+PANELS = (
+    (32, "Latency", "Microseconds (us)", (
+        ("Read Time", "Read time"), ("Write Time", "Write time"),
+        ("Sense Amplifier Delay", "Sense amplifier delay"))),
+    (570, "Power", "Microwatts (uW)", (
+        ("Average Power Consumption", "Average power"), ("Leakage Power", "Leakage power"),
+        ("Dynamic Power", "Dynamic power"))),
+)
 
 
-def load_metrics_from_json(filepath: str) -> Dict:
-    """Load metrics from JSON file.
-    
-    Args:
-        filepath: Path to JSON metrics file
-        
-    Returns:
-        Metrics dictionary
-    """
-    with open(filepath, 'r') as f:
-        data = json.load(f)
-    return data.get('metrics', {})
+def render(metrics):
+    lines = [
+        '<svg xmlns="http://www.w3.org/2000/svg" width="1100" height="510" viewBox="0 0 1100 510" role="img" aria-labelledby="title desc">',
+        '<title id="title">Reported SRAM latency and power comparison</title>',
+        '<desc id="desc">Paired bars compare 90 nm planar CMOS and 18 nm FinFET. Each pair is normalized to its CMOS value; absolute values are labeled.</desc>',
+        '<rect width="1100" height="510" rx="18" fill="#f4f7fb"/>',
+        '<g font-family="Arial, Helvetica, sans-serif">',
+        '<text x="32" y="39" font-size="25" font-weight="bold" fill="#13263d">6T SRAM | Reported comparison</text>',
+        '<text x="32" y="63" font-size="14" fill="#475569">90 nm planar CMOS at 1.8 V vs 18 nm FinFET at 0.8 V</text>',
+        '<rect x="765" y="26" width="16" height="16" rx="3" fill="#3866a5"/>',
+        '<text x="788" y="39" font-size="13" fill="#24364a">CMOS</text>',
+        '<rect x="875" y="26" width="16" height="16" rx="3" fill="#008579"/>',
+        '<text x="898" y="39" font-size="13" fill="#24364a">FinFET</text>',
+    ]
+    for x, title, unit, rows in PANELS:
+        lines.extend([
+            f'<rect x="{x}" y="83" width="498" height="363" rx="12" fill="white" stroke="#d7e0eb"/>',
+            f'<text x="{x+22}" y="117" font-size="20" font-weight="bold" fill="#13263d">{title}</text>',
+            f'<text x="{x+22}" y="137" font-size="12" fill="#475569">{unit}</text>',
+        ])
+        for i, (key, label) in enumerate(rows):
+            y = 167 + 92 * i
+            m = metrics[key]
+            c, f = m["cmos"], m["finfet"]
+            reduction = -m["change_pct"]
+            # Scale within each pair (CMOS baseline = 100% for this data).
+            maximum = max(c, f)
+            for offset, value, color in ((14, c, "#3866a5"), (40, f, "#008579")):
+                width = 282 * value / maximum
+                lines.append(f'<rect x="{x+22}" y="{y+offset}" width="{width:.2f}" height="19" rx="3" fill="{color}"/>')
+                lines.append(f'<text x="{x+315}" y="{y+offset+14}" font-size="14" font-weight="bold" fill="#24364a">{value:g}</text>')
+            lines.append(f'<text x="{x+22}" y="{y}" font-size="14" font-weight="bold" fill="#13263d">{escape(label)}</text>')
+            lines.append(f'<text x="{x+475}" y="{y}" text-anchor="end" font-size="14" font-weight="bold" fill="#00766b">{reduction:.1f}% lower</text>' if reduction >= 0 else f'<text x="{x+475}" y="{y}" text-anchor="end" font-size="14" font-weight="bold" fill="#9a3412">{-reduction:.1f}% higher</text>')
+    lines.extend([
+        '<text x="32" y="473" font-size="13" fill="#475569">Bars use a separate baseline for each metric; compare the two technologies within a pair.</text>',
+        '<text x="32" y="492" font-size="13" fill="#475569">Source: repository historical CSV. Raw Spectre evidence is not included; these are not new measurements.</text>',
+        '</g>', '</svg>',
+    ])
+    return "\n".join(lines) + "\n"
 
 
 def main():
-    """Main entry point."""
-    parser = argparse.ArgumentParser(
-        description="Generate SRAM performance comparison plots"
-    )
-    parser.add_argument(
-        "--cmos_metrics",
-        type=str,
-        help="Path to CMOS metrics JSON file"
-    )
-    parser.add_argument(
-        "--finfet_metrics",
-        type=str,
-        help="Path to FinFET metrics JSON file"
-    )
-    parser.add_argument(
-        "--output_dir",
-        type=str,
-        default="./plots/",
-        help="Output directory for plots"
-    )
-
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--csv", type=Path, default=DEFAULT_CSV)
+    parser.add_argument("--output", type=Path, default=DEFAULT_OUTPUT)
     args = parser.parse_args()
-
-    # Load metrics (use example data if files not provided)
-    cmos_metrics = {}
-    finfet_metrics = {}
-
-    if args.cmos_metrics:
-        cmos_metrics = load_metrics_from_json(args.cmos_metrics)
-    if args.finfet_metrics:
-        finfet_metrics = load_metrics_from_json(args.finfet_metrics)
-
-    # Create plotter and generate plots
-    plotter = PerformancePlotter(cmos_metrics, finfet_metrics, args.output_dir)
-    plotter.generate_all_plots()
+    args.output.parent.mkdir(parents=True, exist_ok=True)
+    args.output.write_text(render(load_reported(args.csv)), encoding="utf-8")
+    print(f"Wrote {args.output}")
 
 
 if __name__ == "__main__":

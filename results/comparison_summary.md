@@ -1,3 +1,5 @@
+> **Historical project report (preserved):** figures and claims below are the author's original reported narrative. Raw simulation/layout evidence is not available in the repository. See [data audit and limitations](../docs/data_notes.md) for corrections to frequency, density, energy and array extrapolations. The separate generic ngspice simulation does not validate these technology-specific results.
+
 # SRAM Performance Comparison: CMOS vs FinFET
 
 ## Executive Summary

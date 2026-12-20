@@ -1,146 +1,97 @@
 #!/usr/bin/env python3
+"""Measure delay and supply energy from a documented transient CSV export.
+
+Input columns: time_s, trigger_v, response_v, supply_current_a.
+Current must be positive for current drawn from the stated fixed VDD supply.
+The file must already be clipped to one measurement window.
 """
-Extract performance metrics from Cadence Spectre simulation results.
-
-This script processes simulation output files and extracts key performance
-metrics such as read time, write time, power consumption, etc.
-
-Usage:
-    python extract_metrics.py --technology CMOS --results_dir results/CMOS/
-    python extract_metrics.py --technology FinFET --results_dir results/FinFET/
-"""
-
-import json
-import os
 import argparse
+import csv
+import json
+import math
 from pathlib import Path
-from typing import Dict, List, Any
+
+COLUMNS = ("time_s", "trigger_v", "response_v", "supply_current_a")
 
 
-class MetricsExtractor:
-    """Extract metrics from Spectre simulation outputs."""
+def read_trace(path):
+    samples = []
+    with Path(path).open(encoding="utf-8-sig", newline="") as f:
+        reader = csv.DictReader(f)
+        if reader.fieldnames is None or not set(COLUMNS) <= set(reader.fieldnames):
+            raise ValueError(f"Expected CSV columns: {', '.join(COLUMNS)}")
+        for number, row in enumerate(reader, 2):
+            try:
+                sample = tuple(float(row[name]) for name in COLUMNS)
+            except (TypeError, ValueError):
+                raise ValueError(f"Invalid numeric sample on line {number}") from None
+            if not all(math.isfinite(x) for x in sample):
+                raise ValueError(f"Non-finite sample on line {number}")
+            if samples and sample[0] <= samples[-1][0]:
+                raise ValueError("time_s must be strictly increasing")
+            samples.append(sample)
+    if len(samples) < 2:
+        raise ValueError("At least two samples are required")
+    return samples
 
-    def __init__(self, results_dir: str, technology: str):
-        """Initialize the metrics extractor.
-        
-        Args:
-            results_dir: Path to the results directory
-            technology: Technology name (CMOS or FinFET)
-        """
-        self.results_dir = Path(results_dir)
-        self.technology = technology
-        self.metrics = {}
 
-    def parse_waveform_file(self, filepath: str) -> Dict[str, Any]:
-        """Parse waveform file and extract metrics.
-        
-        Args:
-            filepath: Path to the waveform file
-            
-        Returns:
-            Dictionary containing extracted metrics
-        """
-        # This is a placeholder function
-        # In practice, you would parse actual Spectre output files (PSF format)
-        # or CSV waveform exports
-        metrics = {
-            "read_time_us": 0.0,
-            "write_time_us": 0.0,
-            "sense_amp_delay_us": 0.0,
-            "average_power_uw": 0.0,
-            "leakage_power_uw": 0.0,
-            "dynamic_power_uw": 0.0,
-        }
-        return metrics
+def crossing_times(samples, column, threshold, edge):
+    for a, b in zip(samples, samples[1:]):
+        va, vb = a[column], b[column]
+        crosses = (va < threshold <= vb) if edge == "rise" else (va > threshold >= vb)
+        if crosses:
+            yield a[0] + (threshold - va) * (b[0] - a[0]) / (vb - va)
 
-    def extract_all_metrics(self) -> Dict[str, Any]:
-        """Extract metrics from all waveform files in the results directory.
-        
-        Returns:
-            Dictionary containing all extracted metrics
-        """
-        waveform_dir = self.results_dir / "waveforms"
-        
-        if not waveform_dir.exists():
-            print(f"Warning: Waveform directory not found at {waveform_dir}")
-            return {}
 
-        all_metrics = {}
-        
-        # Find all waveform files
-        for waveform_file in waveform_dir.glob("*.csv"):
-            print(f"Processing {waveform_file.name}...")
-            metrics = self.parse_waveform_file(str(waveform_file))
-            all_metrics[waveform_file.stem] = metrics
-
-        return all_metrics
-
-    def save_metrics_json(self, output_file: str) -> None:
-        """Save extracted metrics to JSON file.
-        
-        Args:
-            output_file: Path to output JSON file
-        """
-        metrics = self.extract_all_metrics()
-        
-        output_data = {
-            "technology": self.technology,
-            "metrics": metrics
-        }
-        
-        with open(output_file, 'w') as f:
-            json.dump(output_data, f, indent=2)
-        
-        print(f"Metrics saved to {output_file}")
-
-    def print_summary(self) -> None:
-        """Print a summary of extracted metrics."""
-        metrics = self.extract_all_metrics()
-        
-        print(f"\n{'='*50}")
-        print(f"Metrics Summary for {self.technology}")
-        print(f"{'='*50}")
-        
-        for test_name, test_metrics in metrics.items():
-            print(f"\n{test_name}:")
-            for metric_name, metric_value in test_metrics.items():
-                print(f"  {metric_name}: {metric_value}")
+def measure(samples, vdd, trigger_edge="rise", response_edge="rise", threshold_fraction=0.5):
+    if not math.isfinite(vdd) or vdd <= 0:
+        raise ValueError("VDD must be positive and finite")
+    if not math.isfinite(threshold_fraction) or not 0 < threshold_fraction < 1:
+        raise ValueError("Threshold fraction must be between 0 and 1")
+    if trigger_edge not in ("rise", "fall") or response_edge not in ("rise", "fall"):
+        raise ValueError("Edges must be rise or fall")
+    threshold = vdd * threshold_fraction
+    trigger = next(crossing_times(samples, 1, threshold, trigger_edge), None)
+    if trigger is None:
+        raise ValueError("No trigger crossing in measurement window")
+    response = next((x for x in crossing_times(samples, 2, threshold, response_edge) if x >= trigger), None)
+    if response is None:
+        raise ValueError("No response crossing after trigger")
+    # Trapezoidal integration of P(t)=VDD*I(t) over the entire exported window.
+    energy_j = math.fsum(vdd * (a[3] + b[3]) * (b[0] - a[0]) / 2
+                         for a, b in zip(samples, samples[1:]))
+    elapsed = samples[-1][0] - samples[0][0]
+    return {
+        "samples": len(samples), "vdd_v": vdd, "threshold_v": threshold,
+        "trigger_time_s": trigger, "response_time_s": response,
+        "delay_us": (response - trigger) * 1e6,
+        "window_duration_us": elapsed * 1e6,
+        "window_energy_pj": energy_j * 1e12,
+        "window_average_power_uw": energy_j / elapsed * 1e6,
+        "trigger_edge": trigger_edge, "response_edge": response_edge,
+    }
 
 
 def main():
-    """Main entry point."""
-    parser = argparse.ArgumentParser(
-        description="Extract metrics from Cadence Spectre simulation results"
-    )
-    parser.add_argument(
-        "--technology",
-        choices=["CMOS", "FinFET"],
-        required=True,
-        help="Technology type"
-    )
-    parser.add_argument(
-        "--results_dir",
-        type=str,
-        required=True,
-        help="Path to results directory"
-    )
-    parser.add_argument(
-        "--output",
-        type=str,
-        help="Output JSON file path (optional)"
-    )
-
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--trace", type=Path, required=True)
+    parser.add_argument("--vdd", type=float, required=True)
+    parser.add_argument("--trigger-edge", choices=["rise", "fall"], default="rise")
+    parser.add_argument("--response-edge", choices=["rise", "fall"], default="rise")
+    parser.add_argument("--threshold-fraction", type=float, default=0.5)
+    parser.add_argument("--output", type=Path)
     args = parser.parse_args()
-
-    # Create extractor instance
-    extractor = MetricsExtractor(args.results_dir, args.technology)
-
-    # Save metrics to JSON if output specified
+    try:
+        result = measure(read_trace(args.trace), args.vdd, args.trigger_edge,
+                         args.response_edge, args.threshold_fraction)
+    except (OSError, ValueError) as exc:
+        parser.exit(2, f"Measurement failed: {exc}\n")
+    result["source"] = str(args.trace)
+    payload = json.dumps(result, indent=2) + "\n"
     if args.output:
-        extractor.save_metrics_json(args.output)
-    
-    # Print summary
-    extractor.print_summary()
+        args.output.parent.mkdir(parents=True, exist_ok=True)
+        args.output.write_text(payload, encoding="utf-8")
+    print(payload, end="")
 
 
 if __name__ == "__main__":

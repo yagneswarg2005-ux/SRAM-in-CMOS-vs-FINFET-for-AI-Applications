@@ -1,0 +1,54 @@
+* Generic illustrative 6T SRAM functional experiment (not a foundry PDK).
+* Model assumptions are educational only; do not use these results as the
+* reported 90nm/18nm comparison or technology characterization.
+VDD vdd 0 1
+MPQ q qb vdd vdd PM W=1u L=0.18u
+MNQ q qb 0 0 NM W=2u L=0.18u
+MPQB qb q vdd vdd PM W=1u L=0.18u
+MNQB qb q 0 0 NM W=2u L=0.18u
+MAXQ q wl bl 0 NM W=1.2u L=0.18u
+MAXQB qb wl blb 0 NM W=1.2u L=0.18u
+
+.model NM NMOS LEVEL=1 VTO=0.35 KP=180u LAMBDA=0.04
+.model PM PMOS LEVEL=1 VTO=-0.35 KP=80u LAMBDA=0.04
+.model SWMOD SW(RON=10 ROFF=1e12 VT=0.5 VH=0.05)
+
+* Explicit illustrative node / bitline loading.
+CQ q 0 5f
+CQB qb 0 5f
+CBL bl 0 100f
+CBLB blb 0 100f
+
+* Ideal switched precharge/equalizer and write-driver stimulus.
+* The read observation is differential bitline voltage, not a sense amp.
+VPRE pre 0 PWL(0 1 10n 1 10.1n 0 45n 0 45.1n 1 55n 1 55.1n 0 110n 0 110.1n 1 120n 1 120.1n 0)
+VWE we 0 PWL(0 0 20n 0 20.1n 1 40n 1 40.1n 0 85n 0 85.1n 1 105n 1 105.1n 0)
+VWL wl 0 PWL(0 0 25n 0 25.1n 1 35n 1 35.1n 0 60n 0 60.1n 1 70n 1 70.1n 0 90n 0 90.1n 1 100n 1 100.1n 0 125n 0 125.1n 1 135n 1 135.1n 0)
+VDATA data 0 PWL(0 1 75n 1 75.1n 0)
+BDATAB datab 0 V=V(vdd)-V(data)
+SPREBL bl vdd pre 0 SWMOD
+SPREBLB blb vdd pre 0 SWMOD
+SEQ bl blb pre 0 SWMOD
+SWRITEBL bl data we 0 SWMOD
+SWRITEBLB blb datab we 0 SWMOD
+BDELTA delta 0 V=V(bl)-V(blb)
+
+.ic V(q)=0 V(qb)=1 V(bl)=1 V(blb)=1
+.tran 0.05n 145n UIC
+.meas tran q_write1 FIND v(q) AT=42n
+.meas tran qb_write1 FIND v(qb) AT=42n
+.meas tran read1_diff FIND v(delta) AT=67n
+.meas tran q_after_read1 FIND v(q) AT=74n
+.meas tran q_write0 FIND v(q) AT=107n
+.meas tran qb_write0 FIND v(qb) AT=107n
+.meas tran read0_diff FIND v(delta) AT=132n
+.meas tran q_after_read0 FIND v(q) AT=140n
+
+.control
+set wr_singlescale
+set wr_vecnames
+run
+wrdata build/generic_6t_trace.dat v(q) v(qb) v(bl) v(blb) v(wl) v(pre) v(we)
+quit
+.endc
+.end
