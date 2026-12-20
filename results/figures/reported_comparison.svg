@@ -1,0 +1,57 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1100" height="510" viewBox="0 0 1100 510" role="img" aria-labelledby="title desc">
+<title id="title">Reported SRAM latency and power comparison</title>
+<desc id="desc">Paired bars compare 90 nm planar CMOS and 18 nm FinFET. Each pair is normalized to its CMOS value; absolute values are labeled.</desc>
+<rect width="1100" height="510" rx="18" fill="#f4f7fb"/>
+<g font-family="Arial, Helvetica, sans-serif">
+<text x="32" y="39" font-size="25" font-weight="bold" fill="#13263d">6T SRAM | Reported comparison</text>
+<text x="32" y="63" font-size="14" fill="#475569">90 nm planar CMOS at 1.8 V vs 18 nm FinFET at 0.8 V</text>
+<rect x="765" y="26" width="16" height="16" rx="3" fill="#3866a5"/>
+<text x="788" y="39" font-size="13" fill="#24364a">CMOS</text>
+<rect x="875" y="26" width="16" height="16" rx="3" fill="#008579"/>
+<text x="898" y="39" font-size="13" fill="#24364a">FinFET</text>
+<rect x="32" y="83" width="498" height="363" rx="12" fill="white" stroke="#d7e0eb"/>
+<text x="54" y="117" font-size="20" font-weight="bold" fill="#13263d">Latency</text>
+<text x="54" y="137" font-size="12" fill="#475569">Microseconds (us)</text>
+<rect x="54" y="181" width="282.00" height="19" rx="3" fill="#3866a5"/>
+<text x="347" y="195" font-size="14" font-weight="bold" fill="#24364a">2.4</text>
+<rect x="54" y="207" width="164.50" height="19" rx="3" fill="#008579"/>
+<text x="347" y="221" font-size="14" font-weight="bold" fill="#24364a">1.4</text>
+<text x="54" y="167" font-size="14" font-weight="bold" fill="#13263d">Read time</text>
+<text x="507" y="167" text-anchor="end" font-size="14" font-weight="bold" fill="#00766b">41.7% lower</text>
+<rect x="54" y="273" width="282.00" height="19" rx="3" fill="#3866a5"/>
+<text x="347" y="287" font-size="14" font-weight="bold" fill="#24364a">3.1</text>
+<rect x="54" y="299" width="109.16" height="19" rx="3" fill="#008579"/>
+<text x="347" y="313" font-size="14" font-weight="bold" fill="#24364a">1.2</text>
+<text x="54" y="259" font-size="14" font-weight="bold" fill="#13263d">Write time</text>
+<text x="507" y="259" text-anchor="end" font-size="14" font-weight="bold" fill="#00766b">61.3% lower</text>
+<rect x="54" y="365" width="282.00" height="19" rx="3" fill="#3866a5"/>
+<text x="347" y="379" font-size="14" font-weight="bold" fill="#24364a">0.8</text>
+<rect x="54" y="391" width="105.75" height="19" rx="3" fill="#008579"/>
+<text x="347" y="405" font-size="14" font-weight="bold" fill="#24364a">0.3</text>
+<text x="54" y="351" font-size="14" font-weight="bold" fill="#13263d">Sense amplifier delay</text>
+<text x="507" y="351" text-anchor="end" font-size="14" font-weight="bold" fill="#00766b">62.5% lower</text>
+<rect x="570" y="83" width="498" height="363" rx="12" fill="white" stroke="#d7e0eb"/>
+<text x="592" y="117" font-size="20" font-weight="bold" fill="#13263d">Power</text>
+<text x="592" y="137" font-size="12" fill="#475569">Microwatts (uW)</text>
+<rect x="592" y="181" width="282.00" height="19" rx="3" fill="#3866a5"/>
+<text x="885" y="195" font-size="14" font-weight="bold" fill="#24364a">18.5</text>
+<rect x="592" y="207" width="7.01" height="19" rx="3" fill="#008579"/>
+<text x="885" y="221" font-size="14" font-weight="bold" fill="#24364a">0.46</text>
+<text x="592" y="167" font-size="14" font-weight="bold" fill="#13263d">Average power</text>
+<text x="1045" y="167" text-anchor="end" font-size="14" font-weight="bold" fill="#00766b">97.5% lower</text>
+<rect x="592" y="273" width="282.00" height="19" rx="3" fill="#3866a5"/>
+<text x="885" y="287" font-size="14" font-weight="bold" fill="#24364a">12.3</text>
+<rect x="592" y="299" width="4.13" height="19" rx="3" fill="#008579"/>
+<text x="885" y="313" font-size="14" font-weight="bold" fill="#24364a">0.18</text>
+<text x="592" y="259" font-size="14" font-weight="bold" fill="#13263d">Leakage power</text>
+<text x="1045" y="259" text-anchor="end" font-size="14" font-weight="bold" fill="#00766b">98.5% lower</text>
+<rect x="592" y="365" width="282.00" height="19" rx="3" fill="#3866a5"/>
+<text x="885" y="379" font-size="14" font-weight="bold" fill="#24364a">6.2</text>
+<rect x="592" y="391" width="12.74" height="19" rx="3" fill="#008579"/>
+<text x="885" y="405" font-size="14" font-weight="bold" fill="#24364a">0.28</text>
+<text x="592" y="351" font-size="14" font-weight="bold" fill="#13263d">Dynamic power</text>
+<text x="1045" y="351" text-anchor="end" font-size="14" font-weight="bold" fill="#00766b">95.5% lower</text>
+<text x="32" y="473" font-size="13" fill="#475569">Bars use a separate baseline for each metric; compare the two technologies within a pair.</text>
+<text x="32" y="492" font-size="13" fill="#475569">Source: repository historical CSV. Raw Spectre evidence is not included; these are not new measurements.</text>
+</g>
+</svg>

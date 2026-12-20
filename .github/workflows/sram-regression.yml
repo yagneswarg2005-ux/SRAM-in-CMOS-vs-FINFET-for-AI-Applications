@@ -1,0 +1,41 @@
+name: SRAM regression
+on:
+  push:
+    branches: [main, portfolio/sram-case-study]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Audit reported data and test analysis tools
+        run: |
+          python -m unittest discover -s tests -v
+          python scripts/analyze_results.py --output build/audit.json
+          python scripts/plot_results.py --output build/reported_comparison.svg
+          python scripts/extract_metrics.py --trace tests/fixtures/synthetic_trace.csv --vdd 1 --output build/synthetic_measurement.json
+          cmp build/reported_comparison.svg results/figures/reported_comparison.svg
+      - name: Install ngspice
+        run: sudo apt-get update && sudo apt-get install -y ngspice
+      - name: Simulate and check generic 6T SRAM
+        run: |
+          mkdir -p build
+          ngspice -b -o build/sram_demo.log spice/generic_6t_demo.cir
+          python scripts/check_spice.py build/sram_demo.log
+          test -s build/generic_6t_trace.dat
+      - name: Upload analysis and generic waveform artifacts
+        if: success()
+        uses: actions/upload-artifact@v4
+        with:
+          name: sram-analysis
+          path: build/
